@@ -2,7 +2,7 @@
 
 **Upstream** — [HopeArtOrg/hope-re v2.6.3](https://github.com/HopeArtOrg/hope-re/tree/v2.6.3) at [`bbf569c`](https://github.com/HopeArtOrg/hope-re/commit/bbf569c8f58870da69fff5ba8c5bae7e53de6177)
 
-**Status** — Implemented. The Linux x86-64 standard and CUDA archives have passed smoke tests with CPU inference. The Linux ARM64 archive passed under QEMU. Native Windows, macOS, Linux ARM64 and GPU execution remain to be verified.
+**Status** — Implemented. [All six archives passed native smoke tests](https://github.com/kiensony/hope-re-cli/actions/runs/51407564157) on Linux, macOS and Windows. Both Linux x86-64 packages also ran Noise, Glaze and Nightshade on CPU. CUDA and CoreML acceleration still need hardware testing.
 
 ## 1. Objective
 
@@ -273,6 +273,6 @@ The [real-model tests](README.md#development-and-releases) run separately from r
 - [x] Single-file and batch workflows are fully scriptable.
 - [x] Processing works offline after model installation.
 - [x] The CLI has no Tauri, Node.js, Svelte or desktop application dependency.
-- [ ] Release archives pass installation and execution smoke tests on supported platforms.
+- [x] Release archives pass installation and execution smoke tests on supported platforms.
 - [x] `cargo fmt --check`, `cargo clippy` and `cargo test` pass.
 - [x] Documentation explains model requirements, hardware support and the limitations of artwork protection and watermark verification.
