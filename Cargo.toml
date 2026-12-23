@@ -1,0 +1,45 @@
+[package]
+name = "hope-re"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.95"
+license = "MIT"
+description = "Offline artwork protection and blind watermarking for the command line"
+repository = "https://github.com/kiensony/hope-re-cli"
+
+[features]
+default = []
+cuda = ["ort/cuda"]
+
+[dependencies]
+anyhow = "1"
+bitvec = "1"
+blind_watermark = "=0.1.3"
+clap = { version = "4.6", features = ["derive"] }
+ctrlc = "3"
+dirs = "6"
+futures-util = "0.3"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+indicatif = "0.18"
+ndarray = "0.17"
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["copy-dylibs", "download-binaries", "ndarray", "tls-rustls"] }
+rayon = "1"
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream", "system-proxy"] }
+same-file = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+tempfile = "3"
+thiserror = "2"
+tokio = { version = "1", features = ["rt", "time", "macros", "sync"] }
+walkdir = "2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["coreml"] }
+
+[dev-dependencies]
+assert_cmd = "2"
+
+# Even a debug run verifies 351 MB per model before inference.
+[profile.dev.package.sha2]
+opt-level = 3
