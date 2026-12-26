@@ -11,12 +11,17 @@ import tempfile
 FIXTURES = Path(__file__).resolve().parents[1] / "tests" / "fixtures"
 
 
-def smoke(archive, models_dir=None):
+def verify_checksum(archive):
     checksum = Path(f"{archive}.sha256").read_text().strip()
     with archive.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     if checksum != f"{digest}  {archive.name}":
         raise ValueError(f"checksum mismatch for {archive}")
+    return checksum
+
+
+def smoke(archive, models_dir=None):
+    verify_checksum(archive)
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         shutil.unpack_archive(archive, root)

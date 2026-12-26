@@ -6,10 +6,11 @@ This standalone Rust port adapts the [Hope RE v2.6.3 backend](https://github.com
 
 ## Install
 
-1. Open [Actions → Build](https://github.com/kiensony/hope-re-cli/actions/workflows/build.yml), choose a successful run for your branch, and find **Artifacts** on the run summary.
-2. Download the artifact for your OS and processor. For example, choose `hope-re-linux-x86_64` for standard Linux or `hope-re-windows-x86_64-cuda` for Windows with CUDA.
-3. Unzip the artifact. Check the archive's SHA-256 against the accompanying `.sha256` file, then extract the archive itself.
-4. Add the extracted directory to `PATH`. Keep any provider libraries next to the executable. Run `hope-re --version` and `hope-re --help` to check the installation.
+1. Open [GitHub Releases](https://github.com/kiensony/hope-re-cli/releases) and download the archive for your platform and its matching `.sha256` file. Windows uses `.zip`. Linux and macOS use `.tar.gz`. Choose the `-cuda` variant for NVIDIA acceleration.
+2. Check the archive against its checksum before extracting it. Each release also includes `SHA256SUMS` for all six archives.
+3. Add the extracted directory to `PATH`. Keep any provider libraries next to the executable. Run `hope-re --version` and `hope-re --help` to check the installation.
+
+For builds before the first release or between releases, open [Actions → Build](https://github.com/kiensony/hope-re-cli/actions/workflows/build.yml), choose a successful run and download the **Artifact** for your platform. Unzip the artifact to get the archive and its checksum.
 
 To build from the repository, use Rust 1.95 or newer and the platform's C/C++ build tools. The first build fetches Rust dependencies and the ONNX Runtime distribution pinned by [`ort`](https://ort.pyke.io/). No models are bundled.
 
@@ -123,6 +124,7 @@ If every file fails with the same code, the batch returns that code. See [PARAME
 cargo fmt --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
+python3 -m unittest discover -s scripts
 ```
 
 Regular tests use small local fixtures and require no models. To run the separate CPU integration tests on a POSIX shell, set an absolute model path.
@@ -142,3 +144,18 @@ Ordinary builds use local fixtures. Version tags and manual runs with `test_mode
 For a local build use Python 3.11+ and `python3 scripts/package.py` or `python3 scripts/package.py --cuda`. With a configured cross-compiler and Rust target, pass `--target aarch64-unknown-linux-gnu` for Linux ARM64. On the target platform, run `python3 scripts/smoke.py <archive>` on the resulting file in `dist/`. Add `--models-dir DIR` to exercise a local Noise model.
 
 [ONNX Runtime license and notices](licenses/) accompany the archives. The [implementation plan](PLAN.md) tracks platform verification.
+
+### Publish a GitHub release
+
+Set the CLI version in `Cargo.toml`, run `cargo check` to refresh `Cargo.lock`, and commit any changes. Tag the tested commit with `v` followed by that exact version. For version `0.1.0`, these commands trigger a **public release**.
+
+```sh
+git tag -a v0.1.0 -m "Hope RE v0.1.0"
+git push origin refs/tags/v0.1.0
+```
+
+Only a newly pushed version tag starts publication. Branch pushes, pull requests and manual builds stay read-only. Versions such as `0.2.0-rc.1` produce a prerelease.
+
+After all six builds and model smoke tests pass, the release job checks the filenames, SHA-256 hashes and tag commit. It uses the built-in `GITHUB_TOKEN` to publish the tested archives, their six checksums and `SHA256SUMS` with generated release notes. Only this job gets permission to write repository contents.
+
+To check a release locally without publishing, put the six archives and their matching checksum files together in a clean directory. Run `python3 scripts/release.py v0.1.0 --assets DIR` with the matching version to verify the files and write `DIR/SHA256SUMS`.

@@ -1,5 +1,6 @@
 /target/
 /dist/
+__pycache__/
 *.onnx
 *.onnx.lock
 .hope-model-*
