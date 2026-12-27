@@ -5,6 +5,48 @@ use std::{env, fs, path::PathBuf};
 use tempfile::tempdir;
 
 #[test]
+fn preset_keeps_algorithm_and_output_choices_for_files_and_folders() {
+    let tmp = tempdir().unwrap();
+    let dir = tmp.path();
+    fs::create_dir(dir.join("art")).unwrap();
+    sample(&dir.join("art/image.png"));
+    for (input, output, options, model) in [
+        (
+            "art/image.png",
+            "glazed.png",
+            "--algorithm glaze --style sketch",
+            "glaze",
+        ),
+        (
+            "art",
+            "batch",
+            "--algorithm nightshade --target cat --output-quality 100",
+            "nightshade",
+        ),
+    ] {
+        let result = cli(dir)
+            .args([
+                "protect", input, "-o", output, "--preset", "strong", "--json",
+            ])
+            .args(options.split_whitespace())
+            .assert()
+            .code(3);
+        let json: serde_json::Value = serde_json::from_slice(&result.get_output().stdout).unwrap();
+        let record = if input == "art" {
+            &json["results"][0]
+        } else {
+            &json
+        };
+        assert!(record["error"]
+            .as_str()
+            .unwrap()
+            .contains(&format!("models download {model}")));
+        assert!(record["output"].as_str().unwrap().ends_with(".png"));
+        assert!(!dir.join(output).exists());
+    }
+}
+
+#[test]
 fn validates_destination_before_loading_models() {
     let tmp = tempdir().unwrap();
     let dir = tmp.path();
@@ -103,8 +145,8 @@ fn real_models_produce_png_and_jpeg_on_cpu() {
                 output,
                 "--algorithm",
                 algorithm,
-                "--render-quality",
-                "0",
+                "--preset",
+                "preview",
                 "--device",
                 "cpu",
             ])
@@ -152,6 +194,8 @@ fn real_batch_processes_two_files_in_one_session() {
             "--recursive",
             "--device",
             "cpu",
+            "--preset",
+            "light",
             "--render-quality",
             "0",
             "--json",

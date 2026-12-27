@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use clap::{Args, Parser, Subcommand};
+use clap::{Args, Parser, Subcommand, ValueEnum};
 use hope_re::{Algorithm, Device, Style, Target};
 
 #[derive(Parser, Debug)]
@@ -79,6 +79,18 @@ pub struct Output {
     pub overwrite: bool,
 }
 
+#[derive(Clone, Copy, Debug, ValueEnum)]
+enum Preset {
+    /// Check setup with one iteration per tile (intensity 1, render quality 0)
+    Preview,
+    /// Limit pixel changes with fewer iterations (intensity 8, render quality 25)
+    Light,
+    /// Use the standard settings (intensity 30, render quality 75)
+    Balanced,
+    /// Use the maximum settings (intensity 50, render quality 100)
+    Strong,
+}
+
 #[derive(Args, Debug)]
 pub struct Protect {
     #[command(flatten)]
@@ -88,11 +100,32 @@ pub struct Protect {
     /// Protection algorithm
     #[arg(long, value_enum, default_value = "noise")]
     pub algorithm: Algorithm,
-    /// Strength of the pixel changes (1–50)
-    #[arg(long, default_value_t = 30, value_parser = clap::value_parser!(u8).range(1..=50))]
+    /// Set speed and strength for any algorithm. Explicit flags override the preset
+    #[arg(long, value_enum, default_value_t = Preset::Balanced)]
+    preset: Preset,
+    /// Override the strength of the pixel changes (1–50)
+    #[arg(
+        long,
+        default_value_t = 30,
+        default_value_ifs([
+            ("preset", "preview", "1"),
+            ("preset", "light", "8"),
+            ("preset", "strong", "50"),
+        ]),
+        value_parser = clap::value_parser!(u8).range(1..=50)
+    )]
     pub intensity: u8,
-    /// Percentage of the iteration budget (0, 25, 50, 75, 100). Zero runs one iteration
-    #[arg(long, default_value_t = 75, value_parser = render_quality)]
+    /// Override the iteration budget (0, 25, 50, 75, 100). Zero runs one iteration
+    #[arg(
+        long,
+        default_value_t = 75,
+        default_value_ifs([
+            ("preset", "preview", "0"),
+            ("preset", "light", "25"),
+            ("preset", "strong", "100"),
+        ]),
+        value_parser = render_quality
+    )]
     pub render_quality: u8,
     /// JPEG quality 1–99 (default 92), or 100 for PNG. A .png output implies 100
     #[arg(long, value_parser = clap::value_parser!(u8).range(1..=100))]
@@ -165,4 +198,57 @@ pub enum Models {
         #[arg(value_parser = ["noise", "glaze", "nightshade", "all"])]
         model: String,
     },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn render_values(flags: &str) -> (u8, u8) {
+        let args = ["hope-re", "protect", "in.png", "-o", "out.png"]
+            .into_iter()
+            .chain(flags.split_whitespace());
+        let Command::Protect(options) = Cli::try_parse_from(args).unwrap().command else {
+            unreachable!()
+        };
+        (options.intensity, options.render_quality)
+    }
+
+    #[test]
+    fn protection_presets_work_with_each_algorithm_and_keep_existing_defaults() {
+        assert_eq!(render_values(""), (30, 75));
+        assert_eq!(render_values("--render-quality 0"), (30, 0));
+        assert_eq!(render_values("--intensity 12"), (12, 75));
+        for algorithm in ["noise", "glaze", "nightshade"] {
+            for (preset, expected) in [
+                ("preview", (1, 0)),
+                ("light", (8, 25)),
+                ("balanced", (30, 75)),
+                ("strong", (50, 100)),
+            ] {
+                let flags = format!("--algorithm {algorithm} --preset {preset}");
+                assert_eq!(render_values(&flags), expected, "{flags}");
+            }
+        }
+    }
+
+    #[test]
+    fn explicit_values_override_only_their_preset_setting_in_either_order() {
+        for flags in [
+            "--intensity 30 --preset strong",
+            "--preset strong --intensity 30",
+        ] {
+            assert_eq!(render_values(flags), (30, 100));
+        }
+        for flags in [
+            "--render-quality 75 --preset light",
+            "--preset light --render-quality 75",
+        ] {
+            assert_eq!(render_values(flags), (8, 75));
+        }
+        assert_eq!(
+            render_values("--render-quality 0 --preset=strong --intensity 1"),
+            (1, 0)
+        );
+    }
 }
