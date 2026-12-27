@@ -13,7 +13,7 @@ hope-re models status [OPTIONS]
 hope-re models download <MODEL> [OPTIONS]
 ```
 
-Angle brackets mark required values. Square brackets mark optional arguments. Each image command accepts one file or one directory. For a directory, the same settings apply to every image. Use lowercase names for algorithms, styles, targets, models and devices. Supply numeric values as decimal integers.
+Angle brackets mark required values. Square brackets mark optional arguments. Each image command accepts one file or one directory. For a directory, the same settings apply to every image. Use lowercase names for algorithms, presets, styles, targets, models and devices. Supply numeric values as decimal integers.
 
 ### Shared options
 
@@ -47,14 +47,38 @@ hope-re protect ./artworks -o ./protected --algorithm nightshade --target cat \
 | Parameter | Accepted values | Default | Effect |
 |---|---|---|---|
 | `--algorithm <NAME>` | `noise`, `glaze`, `nightshade` | `noise` | Select the protection method and its ONNX model. |
-| `--intensity <N>` | 1–50 | 30 | Set the strength of the pixel changes. Divide by 100 once before passing the value to the engine. |
-| `--render-quality <N>` | 0, 25, 50, 75, 100 | 75 | Set the fraction of the algorithm's iteration budget used per tile. |
+| `--preset <NAME>` | `preview`, `light`, `balanced`, `strong` | `balanced` | Set defaults for intensity and render quality together. |
+| `--intensity <N>` | 1–50 | From preset (30 for `balanced`) | Set the strength of the pixel changes. Divide by 100 once before passing the value to the engine. |
+| `--render-quality <N>` | 0, 25, 50, 75, 100 | From preset (75 for `balanced`) | Set the fraction of the algorithm's iteration budget used per tile. |
 | `--output-quality <N>` | 1–100 | See encoding table | Set JPEG quality or select lossless PNG at 100. |
 | `--style <NAME>` | `abstract`, `impressionist`, `cubist`, `sketch`, `watercolor` | `abstract` for Glaze | Valid only with `--algorithm glaze`. |
 | `--target <NAME>` | `dog`, `cat`, `car`, `landscape`, `person`, `building`, `food`, `abstract` | `dog` for Nightshade | Valid only with `--algorithm nightshade`. |
 | `--device <NAME>` | `auto`, `cpu`, `coreml`, `cuda` | `auto` | Select the inference provider. |
 
 Resolve the algorithm before applying defaults for `--style` or `--target`. Noise takes neither. The style and target lists follow the models' zero-based index order. For example, `watercolor` maps to style 4 and `cat` maps to target 1.
+
+### Protection presets
+
+| `--preset` | `--intensity` | `--render-quality` |
+|---|---:|---:|
+| `preview` | 1 | 0 |
+| `light` | 8 | 25 |
+| `balanced` | 30 | 75 |
+| `strong` | 50 | 100 |
+
+Use at most one preset per `protect` command. Explicit `--intensity` and `--render-quality` values override their respective settings regardless of argument order.
+
+```sh
+# Keep light's render quality of 25 and raise intensity to 20.
+hope-re protect artwork.png -o adjusted.png --preset light --intensity 20
+
+# Keep strong's intensity of 50 and halve the iteration budget for the whole folder.
+hope-re protect ./art -o ./protected --render-quality 50 --preset strong --recursive
+```
+
+Presets apply to every image in a batch. They leave `--algorithm`, `--style`, `--target`, `--device` and `--output-quality` unchanged. Even with `--preset strong`, the batch above writes JPEG at quality 92. Add `--output-quality 100` for [lossless PNG output](#output-encoding).
+
+Use `preview` to check a downloaded model with minimal intensity. The single iteration can produce a different appearance from a longer render. Using `--render-quality 0` alone still runs one iteration at the default intensity of 30.
 
 ### Render quality and engine parameters
 
@@ -163,7 +187,8 @@ If every batch item fails with the same code, return that code. If all fail with
 ## Implementation checks
 
 - [x] Define typed `clap` subcommands and shared options. Test help, required arguments, unknown values and invalid option combinations for every command.
-- [x] Test numeric boundaries and all render presets. Confirm intensity 30 reaches the engine as 0.30 and irrelevant algorithm defaults stay unset.
+- [x] Test all four presets with each algorithm and explicit overrides in either order.
+- [x] Test numeric boundaries. Confirm intensity 30 reaches the engine as 0.30 and irrelevant algorithm defaults stay unset.
 - [x] Exercise every encoding-table cell, including conflicting extensions, batch naming and overwrite protection.
 - [x] Round-trip the UTF-8 example with and without a seed. Check wrong text, invalid lengths and image capacity.
 - [x] Verify model directory precedence, offline operation, missing models and explicit device failures.

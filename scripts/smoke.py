@@ -43,6 +43,7 @@ def smoke(archive, models_dir=None):
 
         assert b"hope-re" in run("--version")
         assert b"protect" in run("--help")
+        assert b"--preset" in run("protect", "--help")
         status = json.loads(run("models", "status", "--json"))
         assert [m["status"] for m in status["models"]] == ["missing"] * 3
         run("watermark", "verify", FIXTURES / "hope-re-2.6.3.png", "--expect", "希望 Chào", "--seed", "7")
@@ -51,7 +52,7 @@ def smoke(archive, models_dir=None):
         assert json.loads(extracted)["text"] == "Café"
         if models_dir:
             result = run("protect", FIXTURES / "gradient.png", "-o", "protected.png",
-                         "--render-quality", "0", "--models-dir", models_dir.resolve(), "--json")
+                         "--preset", "preview", "--models-dir", models_dir.resolve(), "--json")
             assert json.loads(result)["algorithm"] == "noise"
             assert (root / "protected.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
     print(f"Smoke tests passed for {archive.name}")

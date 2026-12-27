@@ -35,20 +35,34 @@ Build CUDA separately with `cargo build --release --locked --features cuda --tar
 ```sh
 hope-re models download noise
 hope-re models status
-hope-re protect artwork.png -o preview.png --render-quality 0
+hope-re protect artwork.png -o preview.png --preset preview
 hope-re protect artwork.png -o protected.png
 ```
 
-Use the preview to check setup. It runs one optimization iteration per tile. The default Noise render runs 375 iterations per tile, so large images can take a long time on CPU. `--intensity` controls the strength of pixel changes. `--render-quality` controls the work per tile. `--output-quality` controls file encoding.
+### Protection presets
+
+Use [`--preset`](PARAMETERS.md#protection-presets) with Noise, Glaze or Nightshade to set both the intensity of pixel changes and the number of iterations per tile. Omitting it keeps the original `balanced` settings. Run `hope-re protect --help` to see the choices offline.
+
+| Preset | `--intensity` | `--render-quality` | When to use it |
+|---|---:|---:|---|
+| `preview` | 1 | 0 | Check setup with one iteration per tile. |
+| `light` | 8 | 25 | Limit pixel changes and spend less time rendering. |
+| `balanced` | 30 | 75 | Use the default settings, including 375 iterations per Noise tile. |
+| `strong` | 50 | 100 | Use the maximum intensity and iteration budget. Changes may be more visible. |
+
+Large images can take a long time on CPU. Use `preview` to check your setup, then try your intended preset on one image before processing a folder. The final render can look different from the preview.
+
+You can override `--intensity` or `--render-quality` before or after `--preset`. The Nightshade example below keeps the full iteration budget of `strong` and lowers intensity to 40.
 
 ```sh
 hope-re models download glaze
-hope-re protect artwork.png -o glazed.png --algorithm glaze --style watercolor
+hope-re protect artwork.png -o glazed.png --algorithm glaze --style watercolor --preset light
 
 hope-re models download nightshade
-hope-re protect artwork.webp -o shaded.jpg --algorithm nightshade --target cat
+hope-re protect artwork.webp -o shaded.jpg --algorithm nightshade --target cat --preset strong --intensity 40
 ```
 
+- A preset applies to every image in a folder. It leaves the algorithm, device and file format unchanged. For lossless PNG batches, add `--output-quality 100`.
 - `--device auto` tries the accelerator in the build and uses CPU if initialization fails. Specify `--device cpu` to force CPU. Explicit `cuda` or `coreml` requests fail if unavailable.
 - Choose PNG for lossless output with transparency. JPEG drops alpha and defaults to quality 92.
 - Keep your originals. The algorithms change pixels and can create visible artifacts. Their effectiveness depends on downstream processing and training methods. They cannot guarantee that artwork will be excluded from training or imitation.
@@ -82,7 +96,7 @@ Verification derives the read length from the expected text and compares the raw
 ## Process folders and automate
 
 ```sh
-hope-re protect ./art -o ./protected --recursive --output-quality 100 --json
+hope-re protect ./art -o ./protected --preset balanced --recursive --output-quality 100 --json
 hope-re watermark embed ./art -o ./signed --text "Artist Name" --recursive
 hope-re watermark verify ./signed --expect "Artist Name" --recursive --json --quiet
 ```
@@ -139,7 +153,7 @@ The manual [Model tests workflow](.github/workflows/model-tests.yml) runs the en
 
 The [Build workflow](.github/workflows/build.yml) runs on branch pushes, pull requests, `v*` tags and manual runs. Each of the six jobs checks formatting, runs Clippy and the regular tests, packages the CLI, and smoke-tests the extracted binary before uploading its archive and checksum. Linux and Windows x86-64 each have a separate CUDA job. The macOS ARM64 job includes CoreML.
 
-Ordinary builds use local fixtures. Version tags and manual runs with `test_model` enabled also download Noise and render an image from each extracted archive. [Manual runs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow) become available once the workflow is on the default branch.
+Ordinary builds use local fixtures. Version tags and manual runs with `test_model` enabled also download Noise and render an image with `--preset preview` from each extracted archive. [Manual runs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow) become available once the workflow is on the default branch.
 
 For a local build use Python 3.11+ and `python3 scripts/package.py` or `python3 scripts/package.py --cuda`. With a configured cross-compiler and Rust target, pass `--target aarch64-unknown-linux-gnu` for Linux ARM64. On the target platform, run `python3 scripts/smoke.py <archive>` on the resulting file in `dist/`. Add `--models-dir DIR` to exercise a local Noise model.
 

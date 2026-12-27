@@ -99,18 +99,22 @@ hope-re protect artwork.png -o protected.jpg \
 
 hope-re protect ./artworks -o ./protected \
   --algorithm noise \
+  --preset light \
   --recursive
 ```
 
 | Option | Accepted values | Default |
 |---|---|---|
 | `--algorithm` | `noise`, `glaze`, `nightshade` | `noise` |
-| `--intensity` | 1–50 | 30 |
-| `--render-quality` | 0, 25, 50, 75, 100 | 75 |
+| [`--preset`](PARAMETERS.md#protection-presets) | `preview`, `light`, `balanced`, `strong` | `balanced` |
+| `--intensity` | 1–50 | From preset (30 for `balanced`) |
+| `--render-quality` | 0, 25, 50, 75, 100 | From preset (75 for `balanced`) |
 | `--output-quality` | 1–100 | 92 for JPEG |
 | `--style` | abstract, impressionist, cubist, sketch, watercolor | abstract |
 | `--target` | dog, cat, car, landscape, person, building, food, abstract | dog |
 | `--device` | `auto`, `cpu`, `coreml`, `cuda` | auto |
+
+Apply one preset to the entire input. Let explicit `--intensity` and `--render-quality` values override the corresponding preset defaults in any argument order.
 
 Preserve the [desktop processing defaults](https://github.com/HopeArtOrg/hope-re/blob/v2.6.3/src/lib/stores/use-protection.svelte.ts) and [algorithm parameter mappings](https://github.com/HopeArtOrg/hope-re/blob/v2.6.3/src-tauri/src/onnx_integration/protection/algorithms.rs). Divide intensity by 100 before passing it to the backend. Accept `--style` only with Glaze and `--target` only with Nightshade.
 
